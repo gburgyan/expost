@@ -1,0 +1,295 @@
+{
+  "info": {
+    "name": "Nested Test Collection",
+    "_postman_id": "nested-test-id",
+    "description": { "content": "A deeply nested collection for testing inheritance", "type": "text/markdown" },
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://api.nested.com", "type": "string" },
+    { "key": "apiKey", "value": "test-key-123", "type": "string" }
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      { "key": "key", "value": "X-API-Key", "type": "string" },
+      { "key": "value", "value": "{{apiKey}}", "type": "string" },
+      { "key": "in", "value": "header", "type": "string" }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "exec": [
+          "// Collection-level pre-request",
+          "var timestamp = new Date().toISOString();",
+          "pm.collectionVariables.set('requestTimestamp', timestamp);"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "exec": [
+          "// Collection-level test",
+          "pm.test('Response time is under 2s', function() {",
+          "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "API",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          { "key": "token", "value": "{{bearerToken}}", "type": "string" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "// API folder pre-request",
+              "console.log('API folder pre-request');"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "V1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// V1 folder test",
+                  "pm.test('V1 response check', function() {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "item": [
+            {
+              "name": "Get Items",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "exec": [
+                      "// Request pre-request",
+                      "pm.environment.set('requestId', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "// Request test",
+                      "var jsonData = pm.response.json();",
+                      "pm.collectionVariables.set('itemCount', jsonData.length);",
+                      "pm.environment.set('firstItemId', jsonData[0].id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/items?page={{page}}&limit={{limit}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "items"],
+                  "query": [
+                    { "key": "page", "value": "{{page}}" },
+                    { "key": "limit", "value": "{{limit}}" }
+                  ]
+                },
+                "header": [
+                  { "key": "Accept", "value": "application/json" },
+                  { "key": "X-Request-Id", "value": "{{requestId}}" }
+                ]
+              },
+              "response": [
+                {
+                  "name": "Success",
+                  "status": "OK",
+                  "code": 200,
+                  "header": [{ "key": "Content-Type", "value": "application/json" }],
+                  "body": "[{\"id\": 1, \"name\": \"Item 1\"}, {\"id\": 2, \"name\": \"Item 2\"}]"
+                },
+                {
+                  "name": "Empty",
+                  "status": "OK",
+                  "code": 200,
+                  "header": [{ "key": "Content-Type", "value": "application/json" }],
+                  "body": "[]"
+                }
+              ]
+            },
+            {
+              "name": "Create Item",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "pm.collectionVariables.set('lastItemId', jsonData.id);",
+                      "pm.globals.set('globalItemRef', jsonData.id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/items",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v1", "items"]
+                },
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"name\": \"{{itemName}}\", \"category\": \"{{category}}\"}"
+                }
+              },
+              "response": [
+                {
+                  "name": "Created",
+                  "status": "Created",
+                  "code": 201,
+                  "header": [{ "key": "Content-Type", "value": "application/json" }],
+                  "body": "{\"id\": 42, \"name\": \"New Item\"}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "V2",
+          "auth": {
+            "type": "noauth"
+          },
+          "item": [
+            {
+              "name": "Get Items",
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/v2/items",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "v2", "items"]
+                },
+                "header": []
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.collectionVariables.set('bearerToken', jsonData.token);",
+                  "pm.environment.set('refreshToken', jsonData.refreshToken);",
+                  "// Dynamic key example",
+                  "var keyName = 'user_' + jsonData.userId;",
+                  "pm.environment.set(keyName, jsonData.role);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"{{username}}\", \"password\": \"{{password}}\"}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [
+            {
+              "name": "Successful Login",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\"token\": \"eyJ...\", \"refreshToken\": \"abc...\", \"userId\": 1, \"role\": \"admin\"}"
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "description": "Second login endpoint (duplicate name test)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.collectionVariables.set('bearerToken', jsonData.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/auth/v2/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "v2", "login"]
+            },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{userEmail}}\", \"password\": \"{{password}}\"}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health",
+        "header": []
+      },
+      "response": []
+    }
+  ]
+}
